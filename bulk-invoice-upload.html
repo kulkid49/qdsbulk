@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bulk Invoice Upload — Q-DocSense</title>
+<style>
+  :root{
+    --ink:#1c2230;
+    --ink-soft:#5b6472;
+    --paper:#f6f7f9;
+    --panel:#ffffff;
+    --line:#e2e5ea;
+    --accent:#2451c4;
+    --accent-soft:#e8edfb;
+    --ok:#1c8a5b;
+    --ok-soft:#e3f6ec;
+    --warn:#b5750b;
+    --warn-soft:#fdf1e0;
+    --err:#c23b3b;
+    --err-soft:#fbe9e9;
+    --mono: "SF Mono", "JetBrains Mono", Consolas, monospace;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:var(--sans); font-size:14px; line-height:1.5;
+  }
+  .wrap{ max-width:960px; margin:0 auto; padding:32px 20px 80px; }
+  header{ margin-bottom:28px; }
+  header .eyebrow{
+    font-family:var(--mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase;
+    color:var(--accent); margin-bottom:6px;
+  }
+  h1{ font-size:22px; margin:0 0 6px; letter-spacing:-.01em; }
+  header p{ color:var(--ink-soft); margin:0; max-width:640px; }
+
+  .panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:20px; margin-bottom:18px;
+  }
+  .panel h2{ font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); margin:0 0 14px; font-weight:600; }
+
+  .row{ display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; }
+  .field{ flex:1; min-width:220px; }
+  label{ display:block; font-size:12px; color:var(--ink-soft); margin-bottom:5px; }
+  input[type=text]{
+    width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:6px;
+    font-family:var(--mono); font-size:12.5px; background:#fcfcfd; color:var(--ink);
+  }
+  input[type=text]:focus{ outline:2px solid var(--accent-soft); border-color:var(--accent); }
+
+  .dropzone{
+    border:1.5px dashed #c4cad4; border-radius:10px; padding:34px 20px;
+    text-align:center; color:var(--ink-soft); cursor:pointer; background:#fafbfc;
+    transition: border-color .15s, background .15s;
+  }
+  .dropzone.drag{ border-color:var(--accent); background:var(--accent-soft); color:var(--ink); }
+  .dropzone strong{ color:var(--ink); }
+  .dropzone .hint{ font-size:12px; margin-top:4px; }
+  input[type=file]{ display:none; }
+
+  .filelist{ margin-top:14px; display:flex; flex-direction:column; gap:6px; }
+  .filerow{
+    display:flex; align-items:center; gap:10px; padding:7px 10px;
+    border:1px solid var(--line); border-radius:6px; font-size:12.5px; background:#fcfcfd;
+  }
+  .filerow .name{ flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--mono); }
+  .filerow .size{ color:var(--ink-soft); font-family:var(--mono); font-size:11.5px; }
+  .filerow button{
+    border:none; background:transparent; color:var(--ink-soft); cursor:pointer; font-size:14px; padding:0 2px;
+  }
+  .filerow button:hover{ color:var(--err); }
+
+  .actions{ display:flex; gap:10px; margin-top:16px; align-items:center; }
+  button.primary{
+    background:var(--accent); color:#fff; border:none; padding:10px 18px;
+    border-radius:6px; font-size:13.5px; font-weight:600; cursor:pointer;
+  }
+  button.primary:disabled{ background:#a9b8dd; cursor:not-allowed; }
+  button.secondary{
+    background:transparent; color:var(--ink-soft); border:1px solid var(--line);
+    padding:10px 16px; border-radius:6px; font-size:13px; cursor:pointer;
+  }
+  button.secondary:hover{ border-color:var(--accent); color:var(--accent); }
+  .count-pill{
+    font-family:var(--mono); font-size:11.5px; color:var(--ink-soft);
+    background:#eef0f3; padding:4px 9px; border-radius:20px;
+  }
+
+  .summary{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+  .stat{
+    flex:1; min-width:110px; border:1px solid var(--line); border-radius:8px;
+    padding:10px 12px; background:#fcfcfd;
+  }
+  .stat .n{ font-size:20px; font-weight:700; font-family:var(--mono); }
+  .stat .l{ font-size:11px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.04em; }
+
+  table{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  th{
+    text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.05em;
+    color:var(--ink-soft); border-bottom:1px solid var(--line); padding:8px 10px; font-weight:600;
+  }
+  td{ padding:9px 10px; border-bottom:1px solid #edeff2; vertical-align:top; }
+  tr:last-child td{ border-bottom:none; }
+  .fname{ font-family:var(--mono); font-size:12px; max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+  .badge{
+    display:inline-block; font-size:11px; font-weight:600; padding:3px 9px;
+    border-radius:20px; font-family:var(--mono); text-transform:lowercase;
+  }
+  .badge.pending{ background:#eef0f3; color:var(--ink-soft); }
+  .badge.processing{ background:var(--warn-soft); color:var(--warn); }
+  .badge.completed, .badge.approved{ background:var(--ok-soft); color:var(--ok); }
+  .badge.failed{ background:var(--err-soft); color:var(--err); }
+  .badge.review{ background:var(--accent-soft); color:var(--accent); }
+
+  .meta{ color:var(--ink-soft); font-size:11.5px; }
+  .errmsg{ color:var(--err); font-size:11.5px; }
+  .spin{
+    display:inline-block; width:10px; height:10px; border-radius:50%;
+    border:2px solid var(--warn-soft); border-top-color:var(--warn); margin-right:5px;
+    animation:sp .7s linear infinite; vertical-align:middle;
+  }
+  @keyframes sp{ to{ transform:rotate(360deg);} }
+
+  .empty{ color:var(--ink-soft); text-align:center; padding:30px 10px; font-size:13px; }
+  .log{
+    font-family:var(--mono); font-size:11.5px; color:var(--ink-soft); background:#fcfcfd;
+    border:1px solid var(--line); border-radius:6px; padding:10px 12px; max-height:120px;
+    overflow-y:auto; margin-top:12px; white-space:pre-wrap;
+  }
+  .footnote{ font-size:11.5px; color:var(--ink-soft); margin-top:6px; }
+  a{ color:var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Q-DocSense · /api/v1/extract</div>
+    <h1>Bulk Invoice Upload</h1>
+    <p>Upload up to 50 files per batch to the extraction API. Each file gets its own job; this page submits them, polls each job until it completes, and lets you export the structured results.</p>
+  </header>
+
+  <div class="panel">
+    <h2>Endpoint</h2>
+    <div class="row">
+      <div class="field">
+        <label for="baseUrl">Base URL</label>
+        <input type="text" id="baseUrl" value="https://q-docsense.qbadvisory.com">
+      </div>
+      <div class="field" style="flex:0 0 260px;">
+        <label for="pollInterval">Poll interval (ms)</label>
+        <input type="text" id="pollInterval" value="2000">
+      </div>
+    </div>
+    <p class="footnote">Auth is currently disabled on the API, so no token field is needed. If it's re-enabled later, add an Authorization header in the fetch calls below.</p>
+  </div>
+
+  <div class="panel">
+    <h2>Files</h2>
+    <div class="dropzone" id="dropzone">
+      <div><strong>Drop invoice files here</strong> or click to browse</div>
+      <div class="hint">PDF, JPG, JPEG, PNG, TIFF, BMP · 50MB max per file · 50 files per batch (larger sets auto-split)</div>
+      <input type="file" id="fileInput" multiple accept=".pdf,.jpg,.jpeg,.png,.tiff,.bmp">
+    </div>
+    <div class="filelist" id="fileList"></div>
+
+    <div class="actions">
+      <button class="primary" id="uploadBtn" disabled>Upload &amp; process</button>
+      <button class="secondary" id="clearBtn">Clear queue</button>
+      <span class="count-pill" id="countPill">0 files</span>
+    </div>
+    <div class="log" id="log" style="display:none;"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Results</h2>
+    <div class="summary" id="summary" style="display:none;">
+      <div class="stat"><div class="n" id="statTotal">0</div><div class="l">Total</div></div>
+      <div class="stat"><div class="n" id="statDone">0</div><div class="l">Completed</div></div>
+      <div class="stat"><div class="n" id="statFailed">0</div><div class="l">Failed</div></div>
+      <div class="stat"><div class="n" id="statPending">0</div><div class="l">In progress</div></div>
+    </div>
+    <div id="resultsArea">
+      <div class="empty">No jobs submitted yet.</div>
+    </div>
+    <div class="actions" id="exportRow" style="display:none;">
+      <button class="secondary" id="exportJsonBtn">Export JSON</button>
+      <button class="secondary" id="exportCsvBtn">Export CSV</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  const ALLOWED_EXT = ['pdf','jpg','jpeg','png','tiff','bmp'];
+  const MAX_SIZE = 50 * 1024 * 1024; // 50MB
+  const BATCH_LIMIT = 50;
+
+  const dropzone   = document.getElementById('dropzone');
+  const fileInput  = document.getElementById('fileInput');
+  const fileListEl = document.getElementById('fileList');
+  const uploadBtn  = document.getElementById('uploadBtn');
+  const clearBtn   = document.getElementById('clearBtn');
+  const countPill  = document.getElementById('countPill');
+  const logEl      = document.getElementById('log');
+  const baseUrlEl  = document.getElementById('baseUrl');
+  const pollIntervalEl = document.getElementById('pollInterval');
+
+  const summaryEl  = document.getElementById('summary');
+  const resultsArea = document.getElementById('resultsArea');
+  const exportRow  = document.getElementById('exportRow');
+  const statTotal  = document.getElementById('statTotal');
+  const statDone   = document.getElementById('statDone');
+  const statFailed = document.getElementById('statFailed');
+  const statPending= document.getElementById('statPending');
+
+  let queue = [];        // File objects pending upload
+  let jobs = new Map();  // job_id -> { file_name, status, result, error_message, confidence_score, processing_time_ms }
+  let pollTimer = null;
+
+  function log(msg){
+    logEl.style.display = 'block';
+    const time = new Date().toLocaleTimeString();
+    logEl.textContent += `[${time}] ${msg}\n`;
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function extOf(name){
+    const parts = name.split('.');
+    return parts.length > 1 ? parts.pop().toLowerCase() : '';
+  }
+
+  function fmtSize(bytes){
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+    return (bytes/(1024*1024)).toFixed(1) + ' MB';
+  }
+
+  function renderFileList(){
+    fileListEl.innerHTML = '';
+    queue.forEach((f, idx) => {
+      const row = document.createElement('div');
+      row.className = 'filerow';
+      const badOk = ALLOWED_EXT.includes(extOf(f.name)) && f.size <= MAX_SIZE;
+      row.innerHTML = `
+        <span class="name" title="${f.name}">${f.name}</span>
+        <span class="size">${fmtSize(f.size)}</span>
+        ${!badOk ? '<span class="badge failed">invalid</span>' : ''}
+        <button data-idx="${idx}" title="Remove">✕</button>
+      `;
+      fileListEl.appendChild(row);
+    });
+    countPill.textContent = `${queue.length} file${queue.length===1?'':'s'}`;
+    uploadBtn.disabled = queue.length === 0;
+
+    fileListEl.querySelectorAll('button[data-idx]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        queue.splice(parseInt(btn.dataset.idx, 10), 1);
+        renderFileList();
+      });
+    });
+  }
+
+  function addFiles(fileArr){
+    for (const f of fileArr){
+      queue.push(f);
+    }
+    renderFileList();
+  }
+
+  dropzone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', (e) => {
+    addFiles(Array.from(e.target.files));
+    fileInput.value = '';
+  });
+  ['dragenter','dragover'].forEach(evt => {
+    dropzone.addEventListener(evt, (e) => { e.preventDefault(); dropzone.classList.add('drag'); });
+  });
+  ['dragleave','drop'].forEach(evt => {
+    dropzone.addEventListener(evt, (e) => { e.preventDefault(); dropzone.classList.remove('drag'); });
+  });
+  dropzone.addEventListener('drop', (e) => {
+    const dt = e.dataTransfer;
+    if (dt && dt.files) addFiles(Array.from(dt.files));
+  });
+
+  clearBtn.addEventListener('click', () => {
+    queue = [];
+    renderFileList();
+  });
+
+  function chunk(arr, size){
+    const out = [];
+    for (let i=0; i<arr.length; i+=size) out.push(arr.slice(i, i+size));
+    return out;
+  }
+
+  async function submitBatch(files, baseUrl){
+    const form = new FormData();
+    files.forEach(f => form.append('files', f, f.name));
+    const resp = await fetch(`${baseUrl.replace(/\/+$/,'')}/api/v1/extract/batch`, {
+      method: 'POST',
+      body: form
+    });
+    if (!resp.ok){
+      const text = await resp.text().catch(()=> '');
+      throw new Error(`Batch submit failed (${resp.status}): ${text}`);
+    }
+    return resp.json(); // array of { job_id, status, message }
+  }
+
+  async function pollJob(jobId, baseUrl){
+    const resp = await fetch(`${baseUrl.replace(/\/+$/,'')}/api/v1/extract/${jobId}`);
+    if (!resp.ok){
+      throw new Error(`Poll failed (${resp.status}) for ${jobId}`);
+    }
+    return resp.json();
+  }
+
+  function statusBadge(status){
+    return `<span class="badge ${status}">${status}</span>`;
+  }
+
+  function renderResults(){
+    if (jobs.size === 0){
+      summaryEl.style.display = 'none';
+      exportRow.style.display = 'none';
+      resultsArea.innerHTML = '<div class="empty">No jobs submitted yet.</div>';
+      return;
+    }
+    summaryEl.style.display = 'flex';
+    exportRow.style.display = 'flex';
+
+    let done=0, failed=0, pending=0;
+    const rows = [];
+    for (const [jobId, j] of jobs.entries()){
+      if (j.status === 'completed' || j.status === 'approved') done++;
+      else if (j.status === 'failed') failed++;
+      else pending++;
+
+      const r = j.result || {};
+      const isProcessing = j.status === 'pending' || j.status === 'processing';
+      rows.push(`
+        <tr>
+          <td class="fname" title="${j.file_name}">${j.file_name}</td>
+          <td>${isProcessing ? '<span class="spin"></span>' : ''}${statusBadge(j.status)}</td>
+          <td>${r.vendor_name || r.invoice_number ? `${r.invoice_number || '—'} · ${r.vendor_name || '—'}` : (j.status==='failed' ? '' : '—')}</td>
+          <td>${r.gross_total != null ? `${r.currency || ''} ${r.gross_total}` : '—'}</td>
+          <td>${j.confidence_score != null ? (j.confidence_score*100).toFixed(0)+'%' : '—'}</td>
+          <td>${j.status === 'failed' ? `<span class="errmsg">${j.error_message || 'Unknown error'}</span>` : `<span class="meta">${jobId.slice(0,8)}…</span>`}</td>
+        </tr>
+      `);
+    }
+    statTotal.textContent = jobs.size;
+    statDone.textContent = done;
+    statFailed.textContent = failed;
+    statPending.textContent = pending;
+
+    resultsArea.innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>File</th><th>Status</th><th>Invoice / Vendor</th><th>Total</th><th>Confidence</th><th>Job</th>
+          </tr>
+        </thead>
+        <tbody>${rows.join('')}</tbody>
+      </table>
+    `;
+  }
+
+  function allSettledOrTerminal(){
+    for (const j of jobs.values()){
+      if (j.status !== 'completed' && j.status !== 'failed' && j.status !== 'approved') return false;
+    }
+    return true;
+  }
+
+  function startPolling(baseUrl){
+    const interval = Math.max(500, parseInt(pollIntervalEl.value, 10) || 2000);
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(async () => {
+      const active = Array.from(jobs.entries()).filter(([id,j]) =>
+        j.status === 'pending' || j.status === 'processing');
+      if (active.length === 0){
+        clearInterval(pollTimer);
+        pollTimer = null;
+        log('All jobs reached a terminal state.');
+        return;
+      }
+      await Promise.all(active.map(async ([jobId]) => {
+        try {
+          const data = await pollJob(jobId, baseUrl);
+          const j = jobs.get(jobId);
+          j.status = data.status;
+          j.result = data.result;
+          j.confidence_score = data.confidence_score;
+          j.processing_time_ms = data.processing_time_ms;
+          j.error_message = data.error_message;
+        } catch (err){
+          log(`Poll error for ${jobId}: ${err.message}`);
+        }
+      }));
+      renderResults();
+    }, interval);
+  }
+
+  uploadBtn.addEventListener('click', async () => {
+    const baseUrl = baseUrlEl.value.trim();
+    if (!baseUrl){ alert('Enter a base URL.'); return; }
+
+    const valid = queue.filter(f => ALLOWED_EXT.includes(extOf(f.name)) && f.size <= MAX_SIZE);
+    const invalid = queue.filter(f => !(ALLOWED_EXT.includes(extOf(f.name)) && f.size <= MAX_SIZE));
+    if (invalid.length){
+      log(`Skipping ${invalid.length} invalid file(s): ${invalid.map(f=>f.name).join(', ')}`);
+    }
+    if (valid.length === 0){
+      alert('No valid files to upload.');
+      return;
+    }
+
+    uploadBtn.disabled = true;
+    uploadBtn.textContent = 'Uploading…';
+    jobs.clear();
+    renderResults();
+
+    const batches = chunk(valid, BATCH_LIMIT);
+    log(`Submitting ${valid.length} file(s) in ${batches.length} batch(es) of up to ${BATCH_LIMIT}.`);
+
+    for (let b = 0; b < batches.length; b++){
+      const batchFiles = batches[b];
+      try {
+        const results = await submitBatch(batchFiles, baseUrl);
+        results.forEach((r, i) => {
+          const fname = batchFiles[i] ? batchFiles[i].name : `file_${i}`;
+          jobs.set(r.job_id || `no-id-${b}-${i}`, {
+            file_name: fname,
+            status: r.status,
+            result: null,
+            confidence_score: null,
+            error_message: r.status === 'failed' ? r.message : null
+          });
+        });
+        log(`Batch ${b+1}/${batches.length} submitted (${batchFiles.length} files).`);
+      } catch (err){
+        log(`Batch ${b+1}/${batches.length} failed: ${err.message}`);
+        batchFiles.forEach((f, i) => {
+          jobs.set(`error-${b}-${i}-${Date.now()}`, {
+            file_name: f.name,
+            status: 'failed',
+            result: null,
+            confidence_score: null,
+            error_message: err.message
+          });
+        });
+      }
+      renderResults();
+    }
+
+    uploadBtn.disabled = false;
+    uploadBtn.textContent = 'Upload & process';
+
+    if (!allSettledOrTerminal()){
+      startPolling(baseUrl);
+    }
+  });
+
+  function exportJson(){
+    const out = Array.from(jobs.entries()).map(([jobId, j]) => ({ job_id: jobId, ...j }));
+    const blob = new Blob([JSON.stringify(out, null, 2)], {type:'application/json'});
+    downloadBlob(blob, 'invoice-extraction-results.json');
+  }
+
+  function csvEscape(v){
+    if (v == null) return '';
+    const s = String(v).replace(/"/g, '""');
+    return /[",\n]/.test(s) ? `"${s}"` : s;
+  }
+
+  function exportCsv(){
+    const header = ['job_id','file_name','status','invoice_number','vendor_name','currency','gross_total','confidence_score','error_message'];
+    const lines = [header.join(',')];
+    for (const [jobId, j] of jobs.entries()){
+      const r = j.result || {};
+      lines.push([
+        jobId, j.file_name, j.status,
+        r.invoice_number, r.vendor_name, r.currency, r.gross_total,
+        j.confidence_score, j.error_message
+      ].map(csvEscape).join(','));
+    }
+    const blob = new Blob([lines.join('\n')], {type:'text/csv'});
+    downloadBlob(blob, 'invoice-extraction-results.csv');
+  }
+
+  function downloadBlob(blob, filename){
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  document.getElementById('exportJsonBtn').addEventListener('click', exportJson);
+  document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+
+  renderFileList();
+  renderResults();
+})();
+</script>
+</body>
+</html>
